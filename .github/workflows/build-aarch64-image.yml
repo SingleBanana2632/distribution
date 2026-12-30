@@ -51,18 +51,18 @@ jobs:
           fetch-depth: 0
 
       - name: Download arm (${{ inputs.DEVICE }})
-        if: ${{ inputs.DEVICE != 'SM8650' && inputs.DEVICE != 'SM7675' && inputs.DEVICE != 'SM8750' }}
+        if: ${{ inputs.DEVICE != 'SM8650' && inputs.DEVICE != 'SM7675' && inputs.DEVICE != 'SM8750' && inputs.DEVICE != 'MT8176' }}
         uses: actions/download-artifact@v8
         with:
           name: arm (${{ inputs.DEVICE }})
 
       - name: Extract artifact arm
-        if: ${{ inputs.DEVICE != 'SM8650' && inputs.DEVICE != 'SM7675' && inputs.DEVICE != 'SM8750' }}
+        if: ${{ inputs.DEVICE != 'SM8650' && inputs.DEVICE != 'SM7675' && inputs.DEVICE != 'SM8750' && inputs.DEVICE != 'MT8176' }}
         run: |
           tar --zstd -xf build.arm.tar.zst
 
       - name: Clean up compressed arm file
-        if: ${{ inputs.DEVICE != 'SM8650' && inputs.DEVICE != 'SM7675' && inputs.DEVICE != 'SM8750' }}
+        if: ${{ inputs.DEVICE != 'SM8650' && inputs.DEVICE != 'SM7675' && inputs.DEVICE != 'SM8750' && inputs.DEVICE != 'MT8176' }}
         run: rm build.arm.tar.zst
         
       - name: Download emu-libretro (${{ inputs.DEVICE }})
@@ -140,5 +140,15 @@ jobs:
           path: |
             target/ROCKNIX-*.tar
             target/ROCKNIX-*.tar.sha256
+          compression-level: 0
+          if-no-files-found: error
+
+      - if: ${{ inputs.DEVICE == 'MT8176' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ROCKNIX-bootimg-${{ inputs.DEVICE }}-${{ env.DATE }}
+          path: |
+            target/ROCKNIX-*-boot.img
+            target/ROCKNIX-*-boot.img.sha256
           compression-level: 0
           if-no-files-found: error
