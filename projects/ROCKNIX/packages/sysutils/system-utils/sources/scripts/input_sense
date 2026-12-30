@@ -47,6 +47,17 @@ KEYA_MODIFIER=$(get_setting key.function.a)
 KEYB_MODIFIER=$(get_setting key.function.b)
 [ -z "${KEYB_MODIFIER}" ] && KEYB_MODIFIER="${DEVICE_FUNC_KEYB_MODIFIER}"
 
+FUNC_KILL_COMBO=$(get_setting key.function.kill)
+[ -z "${FUNC_KILL_COMBO}" ] && FUNC_KILL_COMBO="${DEVICE_FUNC_KILL_COMBO:-false}"
+
+MOUSE_TOGGLE_KEY="${DEVICE_MOUSE_TOGGLE_KEY}"
+MOUSE_PROFILE="${DEVICE_MOUSE_PROFILE}"
+if [ -n "${MOUSE_TOGGLE_KEY}" ] && [ -n "${MOUSE_PROFILE}" ]; then
+  FUNCTION_MOUSE_TOGGLE_EVENT="*(${MOUSE_TOGGLE_KEY}), value 1*"
+else
+  FUNCTION_MOUSE_TOGGLE_EVENT="__DISABLED_MOUSE_TOGGLE__"
+fi
+
 FUNCTION_MODIFIER_A_EVENT='*('${KEYA_MODIFIER}'), value *'
 FUNCTION_MODIFIER_B_EVENT='*('${KEYB_MODIFIER}'), value *'
 
@@ -396,6 +407,10 @@ set +e
         if [[ "${line}" =~ ${PRESS} ]]; then
           ${DEBUG} && log $0 "${FUNCTION_MODIFIER_A_EVENT}: Pressed"
           FN_A_PRESSED=true
+          if [ "${FUNC_KILL_COMBO}" = true ] && [ "${FN_B_PRESSED}" = true ]; then
+            ${DEBUG} && log $0 "Function A+B kill combo: execute_kill"
+            execute_kill
+          fi
           [ "${TOUCHSCREEN_EVENTS}" = true ] && touch_grab
         elif [[ "${line}" =~ ${RELEASE} ]]; then
           ${DEBUG} && log $0 "${FUNCTION_MODIFIER_A_EVENT}: Released"
@@ -407,6 +422,10 @@ set +e
         if [[ "${line}" =~ ${PRESS} ]]; then
           ${DEBUG} && log $0 "${FUNCTION_MODIFIER_B_EVENT}: Pressed"
           FN_B_PRESSED=true
+          if [ "${FUNC_KILL_COMBO}" = true ] && [ "${FN_A_PRESSED}" = true ]; then
+            ${DEBUG} && log $0 "Function A+B kill combo: execute_kill"
+            execute_kill
+          fi
         elif [[ "${line}" =~ ${RELEASE} ]]; then
           ${DEBUG} && log $0 "${FUNCTION_MODIFIER_B_EVENT}: Released"
           FN_B_PRESSED=false
@@ -465,6 +484,18 @@ set +e
       (${FUNCTION_LID_OPEN_EVENT})
         ${DEBUG} && log $0 "${FUNCTION_LID_OPEN_EVENT}: Open"
         /usr/bin/rocknix-fake-suspend lid open &
+      ;;
+      (${FUNCTION_MOUSE_TOGGLE_EVENT})
+        if [ -f "${MOUSE_PROFILE}" ] && command -v inputplumber >/dev/null 2>&1; then
+          CUR_PROFILE=$(inputplumber device 0 profile path 2>/dev/null || true)
+          if [[ "${CUR_PROFILE}" == *"${MOUSE_PROFILE}"* ]]; then
+            inputplumber device 0 profile load /usr/share/inputplumber/profiles/default.yaml >/dev/null 2>&1 && \
+              /usr/bin/mako-notify "Gamepad Mode" -no-es
+          else
+            inputplumber device 0 profile load "${MOUSE_PROFILE}" >/dev/null 2>&1 && \
+              /usr/bin/mako-notify "Mouse Mode" -no-es
+          fi
+        fi
       ;;
     esac
 
