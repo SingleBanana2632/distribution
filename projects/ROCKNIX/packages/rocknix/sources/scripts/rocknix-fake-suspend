@@ -148,36 +148,32 @@ powersave_governors() {
   ${DEBUG} && log $0 "Set CPU/GPU governors to powersave"
 
   # Get the current cpu and gpu governor, save for restoration on resume
-  if [[ -n "${CPU_FREQ}" && -r "${CPU_FREQ}/scaling_governor" ]]; then
-    local CURR_CPU_GOVERNOR="$(cat ${CPU_FREQ}/scaling_governor)"
-    set_setting sleep.cpugovernor "${CURR_CPU_GOVERNOR}"
-    set_cpu_gov powersave
-  fi
+  local CURR_CPU_GOVERNOR="$(cat ${CPU_FREQ}/scaling_governor)"
+  local CURR_GPU_GOVERNOR="$(cat ${GPU_FREQ}/governor)"
 
-  if [[ -n "${GPU_FREQ}" && -r "${GPU_FREQ}/governor" ]]; then
-    local CURR_GPU_GOVERNOR="$(cat ${GPU_FREQ}/governor)"
-    set_setting sleep.gpugovernor "${CURR_GPU_GOVERNOR}"
-    set_gpu_gov powersave
-  fi
+  set_setting sleep.cpugovernor "${CURR_CPU_GOVERNOR:-ondemand}"
+  set_setting sleep.gpugovernor "${CURR_GPU_GOVERNOR:-simple_ondemand}"
+
+  # Set all governors to powersave
+  set_cpu_gov powersave
+  set_gpu_gov powersave
 }
 
 restore_governors() {
   ${DEBUG} && log $0 "Restore CPU/GPU governors"
 
-  # Grab and restore the old governors
-  if [[ -n "${CPU_FREQ}" && -r "${CPU_FREQ}/scaling_governor" ]]; then
-    local PRE_SUSPEND_CPU_GOVERNOR=$(get_setting "sleep.cpugovernor")
-    [[ -z "${PRE_SUSPEND_CPU_GOVERNOR}" ]] && PRE_SUSPEND_CPU_GOVERNOR="ondemand"
-    set_cpu_gov "${PRE_SUSPEND_CPU_GOVERNOR}"
-    del_setting "sleep.cpugovernor"
-  fi
+  # Grab the old governors
+  local PRE_SUSPEND_CPU_GOVERNOR=$(get_setting "sleep.cpugovernor")
 
-  if [[ -n "${GPU_FREQ}" && -r "${GPU_FREQ}/governor" ]]; then
-    local PRE_SUSPEND_GPU_GOVERNOR=$(get_setting "sleep.gpugovernor")
-    [[ -z "${PRE_SUSPEND_GPU_GOVERNOR}" ]] && PRE_SUSPEND_GPU_GOVERNOR="simple_ondemand"
-    set_gpu_gov "${PRE_SUSPEND_GPU_GOVERNOR}"
-    del_setting "sleep.gpugovernor"
-  fi
+  local PRE_SUSPEND_GPU_GOVERNOR=$(get_setting "sleep.gpugovernor")
+
+  # Restore old governors, nothing is saved if resume interrupted the suspend
+  [[ -n "${PRE_SUSPEND_CPU_GOVERNOR}" ]] && set_cpu_gov "${PRE_SUSPEND_CPU_GOVERNOR}"
+  [[ -n "${PRE_SUSPEND_GPU_GOVERNOR}" ]] && set_gpu_gov "${PRE_SUSPEND_GPU_GOVERNOR}"
+
+  # Clean up
+  del_setting "sleep.cpugovernor"
+  del_setting "sleep.gpugovernor"
 }
 
 park_cores() {
@@ -253,10 +249,10 @@ unfreeze_processes() {
 }
 
 do_suspend_actions() {
-  display_off
   disable_leds
   mute_audio
   block_input
+  display_off
   freeze_processes
   powersave_governors
   [[ "${ENABLE_CORE_PARKING}" == "1" ]] && park_cores
@@ -305,37 +301,30 @@ suspend() {
   ${DEBUG} && log $0 "Creating ${DELAY_FLAG_FILE}"
   touch "${DELAY_FLAG_FILE}"
 
-  local DELAY=${SHUTDOWN_DELAY}
-  local RUNNING_GAME=1
-  local CHARGING=1
-
-  if [[ ${TIMED_SHUTDOWN_ENABLED} == "1" && ( "${SHUTDOWN_DELAY}" -eq 0 || "${SHUTDOWN_DELAY_RUNNING_GAME}" -eq 0 ) ]]; then
-    check_es_running_game
-    RUNNING_GAME=$?
-    check_charging
-    CHARGING=$?
-    [[ $RUNNING_GAME -eq 0 ]] && DELAY=${SHUTDOWN_DELAY_RUNNING_GAME}
-    if [[ "${DELAY}" -gt 0 || ${CHARGING} -eq 0 ]]; then
-      do_suspend_actions
-    fi
-  else
-    # Blank immediately before slow ES API / charging checks
-    do_suspend_actions
-    if [[ ${TIMED_SHUTDOWN_ENABLED} == "1" ]]; then
-      if [[ "${SHUTDOWN_DELAY}" != "${SHUTDOWN_DELAY_RUNNING_GAME}" ]]; then
-        check_es_running_game
-        RUNNING_GAME=$?
-        [[ $RUNNING_GAME -eq 0 ]] && DELAY=${SHUTDOWN_DELAY_RUNNING_GAME}
-      fi
-      check_charging
-      CHARGING=$?
-    fi
+  # Blank before the slow checks, unless they may lead to an immediate shutdown
+  if [[ ${TIMED_SHUTDOWN_ENABLED} != "1" || ( "${SHUTDOWN_DELAY}" -gt 0 && "${SHUTDOWN_DELAY_RUNNING_GAME}" -gt 0 ) ]]; then
+    display_off
   fi
+
+  check_es_running_game
+  local RUNNING_GAME=$?
+
+  check_charging
+  local CHARGING=$?
 
   [[ ${TIMED_SHUTDOWN_ENABLED} == "1" ]] && ${DEBUG} && log $0 "Timed shutdown enabled ..."
   [[ ${TIMED_SHUTDOWN_ENABLED} != "1" ]] && ${DEBUG} && log $0 "Timed shutdown disabled ..."
+
+  # Determine shutdown delay
+  local DELAY=${SHUTDOWN_DELAY}
+  [[ $RUNNING_GAME -eq 0 ]] && DELAY=${SHUTDOWN_DELAY_RUNNING_GAME}
   ${DEBUG} && log $0 "Shutdown delay - ${DELAY} seconds"
   [[ ${CHARGING} -eq 0 ]] && ${DEBUG} && log $0 "Charging ..."
+
+
+  if [[ "${DELAY}" -gt 0 || ${CHARGING} -eq 0 || ${TIMED_SHUTDOWN_ENABLED} != "1" ]]; then
+    do_suspend_actions
+  fi
 
   if [[ ${TIMED_SHUTDOWN_ENABLED} == "1" ]]; then
     # Delay shutdown
@@ -444,9 +433,9 @@ INPUT_WHITELIST=(
 
 # Backlight power devices
 declare -a BL_POWER_DEVICES=()
-for f in /sys/class/backlight/*/bl_power; do
-  [[ -e "$f" ]] && BL_POWER_DEVICES+=("$f")
-done
+while IFS= read -r line; do
+  BL_POWER_DEVICES+=("$line")
+done < <(find /sys/class/backlight/*/ -name bl_power 2>/dev/null)
 
 # Source = power / lid
 SOURCE=$1
