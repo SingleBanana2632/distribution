@@ -1,0 +1,27 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0
+# Copyright (C) 2026 ROCKNIX (https://github.com/ROCKNIX)
+
+. /etc/profile.d/001-functions
+
+INIT_STAMP="/storage/.config/.mt8176_sleep_init"
+
+# One-time init: override ROCKNIX's default mem/park_cores=1 (from 009-sleepmode and default
+# system.cfg) on stock 2017 BL31, while still letting users switch to mem later in ES.
+if [ ! -e "${INIT_STAMP}" ]; then
+  /usr/bin/suspendmode off
+  set_setting system.suspend.park_cores 0
+  touch "${INIT_STAMP}"
+elif [ -z "$(get_setting system.suspendmode)" ]; then
+  /usr/bin/suspendmode off
+fi
+
+# Enable clean software shutdown on ~5s Power-button hold while keeping short press for suspend.
+mkdir -p /storage/.config/logind.conf.d
+if [ ! -f /storage/.config/logind.conf.d/power.conf ]; then
+  cat <<CONF >/storage/.config/logind.conf.d/power.conf
+[Login]
+HandlePowerKeyLongPress=poweroff
+CONF
+  systemctl try-restart systemd-logind.service 2>/dev/null || true
+fi

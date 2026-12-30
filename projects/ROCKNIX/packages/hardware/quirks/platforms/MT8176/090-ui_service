@@ -1,0 +1,8 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0
+# Copyright (C) 2026 ROCKNIX (https://github.com/ROCKNIX)
+
+cat <<CONF >/storage/.config/profile.d/090-ui_service
+UI_SERVICE="kwin.service essway.service"
+DISABLE_WSI_LAYER=1
+CONF

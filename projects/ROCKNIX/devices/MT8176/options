@@ -1,0 +1,75 @@
+################################################################################
+# setup device defaults
+################################################################################
+
+  # The TARGET_CPU variable controls which processor should be targeted for
+  # generated code.
+    case ${TARGET_ARCH} in
+      aarch64)
+        TARGET_CPU="cortex-a72.cortex-a53"
+        TARGET_CPU_FLAGS="+crc+crypto"
+        ;;
+    esac
+
+    PARTITION_TABLE="gpt"
+    HW_CPU="MediaTek MT8176"
+
+  # Kernel target
+    KERNEL_TARGET="Image.gz"
+
+  # Additional kernel make parameters
+    KERNEL_MAKE_EXTRACMD=" $(get_kernel_make_extracmd)"
+
+  # Kernel cmdline (kept short so stock MT8176 LK never truncates it)
+    EXTRA_CMDLINE="console=tty1 fbcon=rotate:3 cpuidle.off=1 mitigations=off quiet"
+
+  # Bootloader package (packs Android boot.img v0 for stock MT8176 LK)
+    BOOTLOADER="mt8176-bootimg"
+
+  # PowerVR GX6250 GPU (Mesa imagination Vulkan + Zink)
+    GRAPHIC_DRIVERS="imagination"
+
+  # Prefer Vulkan over GLES
+    PREFER_GLES="no"
+
+  # VULKAN_SUPPORT
+    VULKAN_SUPPORT="yes"
+
+  # Vulkan implementation to use (vulkan-loader / no)
+    VULKAN="vulkan-loader"
+
+  # Displayserver to use (wl / no)
+    DISPLAYSERVER="wl"
+
+  # Windowmanager to use (kwin-env / no)
+    WINDOWMANAGER="kwin-env"
+
+  # Pipewire audio support (yes / no)
+    PIPEWIRE_SUPPORT="yes"
+
+  # Disable 32-bit compat layer
+    ENABLE_32BIT="false"
+
+  # Disable ROCKNIX joypad driver (xdplus-gamepad is in-tree)
+    ROCKNIX_JOYPAD="no"
+
+  # Additional kernel drivers to install (out-of-tree MT6630 Wi-Fi/WMT)
+    ADDITIONAL_DRIVERS="mt6630"
+
+  # Additional firmware packages (open-source PowerVR GX6250 firmware)
+    FIRMWARE="powervr-firmware"
+
+  # Additional device packages
+    ADDITIONAL_PACKAGES="xdplus-bt-bridge inputplumber"
+
+  # Debug tty path
+    DEBUG_TTY="/dev/ttyS0"
+
+  # ZRAM Algorithm
+    ZRAM_COMPRESSION_ALGO="zstd"
+
+  # ZRAM Size
+    ZRAM_SWAP_SIZE="Auto"
+
+  # Disk Swap
+    SWAP_FILE_SIZE="0"

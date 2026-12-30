@@ -1,0 +1,15 @@
+[Unit]
+Description=GPD XD+ MT6630 Bluetooth /dev/stpbt <-> /dev/vhci bridge
+After=mt6630-wifi.service
+Before=bluetooth.service
+ConditionPathExists=/dev/stpbt
+
+[Service]
+Type=simple
+ExecStartPre=/sbin/modprobe hci_vhci
+ExecStart=/usr/bin/xdplus-bt-bridge
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

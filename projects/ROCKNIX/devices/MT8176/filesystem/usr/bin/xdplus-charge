@@ -1,0 +1,99 @@
+#!/bin/sh
+# GPD XD+ (xdplus) TI BQ25892 slow-charge & battery longevity helper
+# Uses writable power_supply sysfs properties exposed by bq25890_charger.c.
+#
+# Stock cell is 3.8 V nominal / 4.352 V max (high-voltage Li-ion/LiPo, 3-wire NTC).
+# If a generic 3.7 V / 4.20 V replacement cell is ever fitted, use `std37v`!
+#
+# Usage:
+#   xdplus-charge.sh slow80   # ~0.5 A, cap at 4.08 V (~80% SOC on stock HV cell)
+#   xdplus-charge.sh slow90   # ~0.5 A, cap at 4.18 V (~90% SOC on stock HV cell)
+#   xdplus-charge.sh slow100  # ~0.5 A, full 4.352 V (gentle charge)
+#   xdplus-charge.sh full     # 2.0 A, full 4.352 V (stock fast charge)
+#   xdplus-charge.sh std37v   # ~0.5 A, cap at 4.20 V (safe for generic 3.7 V cell)
+#   xdplus-charge.sh pause    # 0 A charge current (USB power-path still powers board)
+#   xdplus-charge.sh status   # Show battery, charger, and CPU governor readback
+
+set -eu
+
+CHG="/sys/class/power_supply/bq25890-charger-0"
+BAT="/sys/class/power_supply/xdplus-battery"
+if [ ! -d "$BAT" ]; then
+    BAT="$(ls -d /sys/class/power_supply/*bat* 2>/dev/null | head -n1 || true)"
+fi
+
+if [ ! -d "$CHG" ]; then
+    echo "ERROR: Charger sysfs node not found: $CHG" >&2
+    exit 1
+fi
+
+read_prop() {
+    f="$1"
+    if [ -r "$f" ]; then
+        cat "$f"
+    else
+        echo "n/a"
+    fi
+}
+
+show_status() {
+    echo "=== BATTERY ($BAT) ==="
+    if [ -n "$BAT" ] && [ -d "$BAT" ]; then
+        echo "capacity:    $(read_prop "$BAT/capacity")%"
+        echo "status:      $(read_prop "$BAT/status")"
+        echo "voltage_now: $(read_prop "$BAT/voltage_now") uV"
+        echo "current_now: $(read_prop "$BAT/current_now") uA"
+        echo "temp:        $(read_prop "$BAT/temp") (0.1 C)"
+    else
+        echo "(not found)"
+    fi
+    echo "=== CHARGER ($CHG) ==="
+    echo "constant_charge_current: $(read_prop "$CHG/constant_charge_current") uA"
+    echo "constant_charge_voltage: $(read_prop "$CHG/constant_charge_voltage") uV"
+    echo "input_current_limit:     $(read_prop "$CHG/input_current_limit") uA"
+    echo "temp:                    $(read_prop "$CHG/temp") (0.1 C)"
+    echo "=== CPU GOVERNORS ==="
+    echo "policy0 (A53): $(read_prop /sys/devices/system/cpu/cpufreq/policy0/scaling_governor)"
+    echo "policy2 (A72): $(read_prop /sys/devices/system/cpu/cpufreq/policy2/scaling_governor)"
+}
+
+set_charge() {
+    curr="$1"
+    volt="$2"
+    echo "$volt" > "$CHG/constant_charge_voltage"
+    echo "$curr" > "$CHG/constant_charge_current"
+}
+
+case "${1:-status}" in
+    slow80)
+        set_charge 512000 4080000
+        show_status
+        ;;
+    slow90)
+        set_charge 512000 4180000
+        show_status
+        ;;
+    slow100)
+        set_charge 512000 4352000
+        show_status
+        ;;
+    full)
+        set_charge 2000000 4352000
+        show_status
+        ;;
+    std37v)
+        set_charge 512000 4200000
+        show_status
+        ;;
+    pause)
+        echo 0 > "$CHG/constant_charge_current"
+        show_status
+        ;;
+    status)
+        show_status
+        ;;
+    *)
+        echo "Usage: $0 {slow80|slow90|slow100|full|std37v|pause|status}" >&2
+        exit 1
+        ;;
+esac

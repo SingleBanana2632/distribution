@@ -1,0 +1,3 @@
+# MediaTek MT8173/MT8176 VPU firmware (redistributable via linux-firmware)
+mediatek/mt8173/vpu_p.bin
+mediatek/mt8173/vpu_d.bin

@@ -1,0 +1,33 @@
+From: ROCKNIX GPD XD+ bring-up (AI-assisted)
+Subject: [PATCH] pvr: fix stack buffer overflow in pvr_image_state_set_codegen_defaults
+
+struct pvr_image_descriptor contains 2x uint64_t words (16 bytes) plus
+8x uint32_t meta (32 bytes) for a total of 48 bytes.
+
+pvr_image_state_set_codegen_defaults() copied
+sizeof(image_state) - (4 * sizeof(uint32_t)) = 32 bytes into mem_ptr,
+overflowing caller pvr_image_state_for_surface()'s stack buffer
+uint32_t tex_state[ROGUE_MAXIMUM_IMAGE_STATE_SIZE] (16 bytes).
+
+Inside pvr_3d_copy_blit_core() on aarch64, that overflow clobbered the
+adjacent stack slot holding struct pvr_suballoc_bo *pvr_bo with zeros,
+causing SIGSEGV at pvr_bo->dev_addr.addr (line 2892) in EmulationStation,
+plasma-keyboard, and kwin-screenshot.
+
+Copy only image_state.words (16 bytes), matching pvr_arch_device.c:305
+and pvr_arch_spm.c:798.
+
+AI-assisted provenance: root-caused and generated during Stage 2A
+ROCKNIX bring-up on GPD XD+ (PowerVR Rogue GX6250).
+---
+--- a/src/imagination/vulkan/pvr_arch_job_transfer.c
++++ b/src/imagination/vulkan/pvr_arch_job_transfer.c
+@@ -1636,7 +1636,7 @@
+    if (result != VK_SUCCESS)
+       return result;
+ 
+-   memcpy(mem_ptr, &image_state, sizeof(image_state) - (4 * sizeof(uint32_t)));
++   memcpy(mem_ptr, image_state.words, sizeof(image_state.words));
+ 
+    return VK_SUCCESS;
+ }

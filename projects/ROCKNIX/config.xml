@@ -164,4 +164,7 @@
     <file>sdm845-ayn-odin-m0</file>
     <file>sdm845-ayn-odin-m2</file>
   </SDM845>
+  <MT8176 mkimage_options="dtb,mt8176boot" dtb_prefix="mediatek">
+    <file>mt8173-gpd-xdplus</file>
+  </MT8176>
 </rocknix>

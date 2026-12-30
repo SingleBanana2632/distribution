@@ -1,0 +1,64 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ShadowBlip/InputPlumber/main/rootfs/usr/share/inputplumber/schema/device_profile_v1.json
+version: 1
+kind: DeviceProfile
+name: GPD XD Plus Mouse
+description: Gamepad-to-mouse pointer mode toggled with the Controller icon key
+
+mapping:
+  - name: Left Stick Mouse
+    source_event:
+      gamepad:
+        axis:
+          name: LeftStick
+    target_events:
+      - mouse:
+          motion:
+            speed_pps: 800
+
+  - name: Left Click (South)
+    source_event:
+      gamepad:
+        button: South
+    target_events:
+      - mouse:
+          button: Left
+
+  - name: Left Click (R1)
+    source_event:
+      gamepad:
+        button: RightBumper
+    target_events:
+      - mouse:
+          button: Left
+
+  - name: Right Click (East)
+    source_event:
+      gamepad:
+        button: East
+    target_events:
+      - mouse:
+          button: Right
+
+  - name: Right Click (L1)
+    source_event:
+      gamepad:
+        button: LeftBumper
+    target_events:
+      - mouse:
+          button: Right
+
+  - name: Scroll Up
+    source_event:
+      gamepad:
+        button: DPadUp
+    target_events:
+      - mouse:
+          button: WheelUp
+
+  - name: Scroll Down
+    source_event:
+      gamepad:
+        button: DPadDown
+    target_events:
+      - mouse:
+          button: WheelDown

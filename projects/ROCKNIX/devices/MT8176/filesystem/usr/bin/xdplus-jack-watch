@@ -1,0 +1,78 @@
+#!/bin/sh
+# GPD XD+ (xdplus) event-driven 3.5mm headphone jack auto-router
+# Watches mt6397-accdet SW_HEADPHONE_INSERT via evtest (zero polling) and
+# switches MT6391 ALSA routing between headphones and internal speakers.
+#
+# Reads the live Device Tree jack-gpios flag byte so polarity is exact both
+# on unpatched DTBs (GPIO_ACTIVE_HIGH=0 -> plugged=0 on VR board) and patched
+# DTBs (GPIO_ACTIVE_LOW=1 -> plugged=1).
+
+set -eu
+
+find_accdet_dev() {
+    awk '
+        /Name="mt6397-accdet"/ { found=1; next }
+        found && /Handlers=/ {
+            for (i=1; i<=NF; i++) {
+                if ($i ~ /^event[0-9]+$/) {
+                    print "/dev/input/" $i
+                    exit
+                }
+            }
+            found=0
+        }
+    ' /proc/bus/input/devices
+}
+
+DEV="$(find_accdet_dev)"
+if [ -z "$DEV" ] || [ ! -c "$DEV" ]; then
+    echo "ERROR: mt6397-accdet event device not found" >&2
+    exit 1
+fi
+
+# Last byte of jack-gpios (<&pio 37 FLAGS>) is the GPIO active-low flag.
+DT_JACK="/sys/firmware/devicetree/base/soc/pwrap@1000d000/pmic/accdet/jack-gpios"
+PLUGGED_VAL=0
+if [ -r "$DT_JACK" ]; then
+    FLAG_HEX="$(od -An -tx1 "$DT_JACK" | awk '{print $NF}')"
+    if [ "$FLAG_HEX" != "00" ]; then
+        PLUGGED_VAL=1
+    fi
+fi
+
+apply_state() {
+    raw="$1"
+    if [ "$raw" = "$PLUGGED_VAL" ]; then
+        /usr/bin/xdplus-audio headphones >/dev/null 2>&1 || true
+    else
+        /usr/bin/xdplus-audio speaker >/dev/null 2>&1 || true
+    fi
+}
+
+# Sync initial state on startup
+set +e
+evtest --query "$DEV" EV_SW SW_HEADPHONE_INSERT >/dev/null 2>&1
+RC=$?
+set -e
+if [ "$RC" -eq 10 ]; then
+    apply_state 1
+elif [ "$RC" -eq 0 ]; then
+    apply_state 0
+fi
+
+# Watch live switch events (use stdbuf -oL if installed to prevent pipe buffering)
+EV_CMD="evtest"
+if command -v stdbuf >/dev/null 2>&1; then
+    EV_CMD="stdbuf -oL evtest"
+fi
+
+exec $EV_CMD "$DEV" 2>/dev/null | while IFS= read -r line; do
+    case "$line" in
+        *SW_HEADPHONE_INSERT*"value 0"*)
+            apply_state 0
+            ;;
+        *SW_HEADPHONE_INSERT*"value 1"*)
+            apply_state 1
+            ;;
+    esac
+done

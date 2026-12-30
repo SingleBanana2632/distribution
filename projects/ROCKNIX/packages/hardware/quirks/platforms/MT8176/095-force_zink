@@ -1,0 +1,11 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0
+# Copyright (C) 2026 ROCKNIX (https://github.com/ROCKNIX)
+
+cat <<'CONF' >/storage/.config/profile.d/095-force_zink
+export PVR_I_WANT_A_BROKEN_VULKAN_DRIVER="1"
+export MESA_LOADER_DRIVER_OVERRIDE="zink"
+for _icd in /usr/share/vulkan/icd.d/powervr_mesa_icd.*.json; do
+  [ -f "${_icd}" ] && export VK_DRIVER_FILES="${_icd}" && break
+done
+CONF

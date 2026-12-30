@@ -1,0 +1,13 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0
+# Copyright (C) 2026 ROCKNIX (https://github.com/ROCKNIX)
+
+cat <<MODEOF >/storage/.config/profile.d/050-modifiers
+DEVICE_KEY_VOLUMEDOWN=114
+DEVICE_KEY_VOLUMEUP=115
+DEVICE_FUNC_KEYA_MODIFIER="BTN_MODE"
+DEVICE_FUNC_KEYB_MODIFIER="BTN_START"
+DEVICE_FUNC_KILL_COMBO=true
+DEVICE_MOUSE_TOGGLE_KEY="KEY_F12"
+DEVICE_MOUSE_PROFILE="/usr/share/inputplumber/profiles/gpd_xd_plus_mouse.yaml"
+MODEOF

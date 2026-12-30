@@ -1,0 +1,17 @@
+diff --git a/arch/arm64/boot/dts/mediatek/mt8173-gpd-xdplus.dts b/arch/arm64/boot/dts/mediatek/mt8173-gpd-xdplus.dts
+--- a/arch/arm64/boot/dts/mediatek/mt8173-gpd-xdplus.dts
++++ b/arch/arm64/boot/dts/mediatek/mt8173-gpd-xdplus.dts
+@@ -900,11 +900,11 @@
+ 		/*
+ 		 * Headset detect. GPIO37 is the jack's presence switch and
+-		 * is high with a plug in; the PMIC comparator only tells
++		 * is low with a plug in; the PMIC comparator only tells
+ 		 * mic from no mic.
+ 		 */
+ 		pmic_accdet: accdet {
+ 			compatible = "mediatek,mt6397-accdet";
+-			jack-gpios = <&pio 37 GPIO_ACTIVE_HIGH>;
++			jack-gpios = <&pio 37 GPIO_ACTIVE_LOW>;
+ 			io-channels = <&pmic_auxadc 5>;
+ 			io-channel-names = "accdet";
+ 			pinctrl-names = "default";

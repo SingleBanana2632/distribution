@@ -1,0 +1,73 @@
+#!/bin/sh
+# GPD XD+ (MT6630) Wi-Fi/WMT loader (blob-free safe)
+# Loads user-supplied MT6630 firmware from /storage/.config/firmware/ OR
+# /flash/ROCKNIX/firmware/ (plain FAT32 drag-and-drop folder on microSD).
+# Never unloads wlan_gen3 (unloading resets/hangs the XD+).
+
+set -eu
+
+SYS_FW="/run/kernel-overlays/firmware"
+BLOBS="WIFI_RAM_CODE_MT6630 mt6630_patch_e3_0_hdr.bin mt6630_patch_e3_1_hdr.bin mt6630_ant_m1.cfg"
+
+mkdir -p "${SYS_FW}"
+
+for src_dir in /storage/.config/firmware /flash/ROCKNIX/firmware; do
+  [ -d "${src_dir}" ] || continue
+  for f in ${BLOBS}; do
+    if [ -f "${src_dir}/${f}" ] && [ ! -f "${SYS_FW}/${f}" ]; then
+      cp -f "${src_dir}/${f}" "${SYS_FW}/${f}"
+    fi
+  done
+done
+
+if [ ! -f "${SYS_FW}/WIFI_RAM_CODE_MT6630" ] || [ ! -f "${SYS_FW}/mt6630_patch_e3_0_hdr.bin" ]; then
+  echo "mt6630: proprietary firmware missing (checked /storage/.config/firmware and /flash/ROCKNIX/firmware); skipping Wi-Fi/BT init"
+  exit 0
+fi
+
+modprobe mtk_wmt
+
+# Wait until mtk_wmt's async wmt_detect_autoboot_work finishes
+# do_connectivity_driver_init() (strictly after hif_sdio_init()), so
+# wlan_gen3's cltInfo registration is not wiped by hif_sdio_init().
+i=0
+while { [ ! -c /dev/stpwmt ] || [ ! -c /dev/stpbt ]; } && [ "${i}" -lt 40 ]; do
+  sleep 0.25
+  i=$((i + 1))
+done
+
+if [ ! -c /dev/stpwmt ] || [ ! -c /dev/stpbt ]; then
+  echo "mt6630: /dev/stpwmt or /dev/stpbt did not appear after 10s" >&2
+  exit 1
+fi
+
+modprobe wlan_gen3
+
+i=0
+while [ ! -c /dev/wmtWifi ] && [ "${i}" -lt 40 ]; do
+  sleep 0.25
+  i=$((i + 1))
+done
+
+if [ ! -c /dev/wmtWifi ]; then
+  echo "mt6630: /dev/wmtWifi did not appear after 10s" >&2
+  exit 1
+fi
+
+enabled=0
+i=0
+while [ "${i}" -lt 20 ]; do
+  if echo 1 > /dev/wmtWifi 2>/dev/null; then
+    enabled=1
+    break
+  fi
+  sleep 0.5
+  i=$((i + 1))
+done
+
+if [ "${enabled}" -ne 1 ]; then
+  echo "mt6630: failed to enable Wi-Fi via /dev/wmtWifi after 10s" >&2
+  exit 1
+fi
+
+echo "mt6630: WMT Wi-Fi enabled"

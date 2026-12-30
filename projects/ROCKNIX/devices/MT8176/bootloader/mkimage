@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: GPL-2.0
+# Copyright (C) 2026 ROCKNIX (https://github.com/ROCKNIX)
+
+. config/functions
+
+mkimage_dtb() {
+  echo "image: copying device trees..."
+  mcopy -s -o "${RELEASE_DIR}/3rdparty/bootloader/dtbs" ::
+}
+
+mkimage_mt8176boot() {
+  echo "image: packing MT8176 Android boot.img v0..."
+  local kernel="${TARGET_IMG}/${IMAGE_NAME}.kernel"
+  local dtb="${RELEASE_DIR}/3rdparty/bootloader/dtbs/mt8173-gpd-xdplus.dtb"
+  local kern_dtb="${IMG_TMP}/Image.gz-dtb"
+  local empty_ramdisk="${IMG_TMP}/empty.ramdisk"
+  local bootimg="${TARGET_IMG}/${IMAGE_NAME}-boot.img"
+  local cmdline="${EXTRA_CMDLINE}"
+  local ksize
+
+  ksize="$(stat -c%s "${kernel}")"
+  if [ "${ksize}" -lt 11500000 ]; then
+    echo "ERROR: ${kernel} is only ${ksize} bytes (< 11500000) — initramfs is likely missing (incremental DIRTY=1 kernel build?)" >&2
+    exit 1
+  fi
+
+  cat "${kernel}" "${dtb}" > "${kern_dtb}"
+  : > "${empty_ramdisk}"
+
+  python3 "${RELEASE_DIR}/3rdparty/bootloader/pack_bootimg.py" \
+    --kernel "${kern_dtb}" \
+    --ramdisk "${empty_ramdisk}" \
+    --out "${bootimg}" \
+    --cmdline "${cmdline}"
+
+  (cd "${TARGET_IMG}" && sha256sum "${IMAGE_NAME}-boot.img" > "${IMAGE_NAME}-boot.img.sha256")
+  mcopy -o "${bootimg}" ::/boot.img
+}
+
+mkimage_all

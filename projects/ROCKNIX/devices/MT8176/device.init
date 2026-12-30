@@ -1,0 +1,104 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# GPD XD+ (MT8176) zero-format microSD loop-file boot support
+#
+# Supports BOTH:
+#   1. Dedicated ROCKNIX SD card (LABEL=ROCKNIX) — untouched upstream boot flow.
+#   2. Zero-format FAT32/exFAT microSD card containing:
+#        /ROCKNIX/SYSTEM
+#        /ROCKNIX/STORAGE.ext4
+#      (NEVER probes internal eMMC /dev/mmcblk0*.)
+
+device_prepare_mounts() {
+  local wait_i=0 label_dev="" dev="" seen_info="" entries=""
+
+  # Default boot/disk here so boot.img cmdline stays short enough for stock MT8176 LK.
+  [ -z "${boot:-}" ] && boot="LABEL=ROCKNIX"
+  [ -z "${disk:-}" ] && disk="LABEL=STORAGE"
+
+  while [ "${wait_i}" -lt 30 ]; do
+    # 1. Dedicated ROCKNIX partition takes priority
+    if [ -x /usr/sbin/blkid ]; then
+      label_dev="$(/usr/sbin/blkid 2>/dev/null | /usr/bin/busybox sed -n 's/^\([^:]*\):.*LABEL="ROCKNIX".*/\1/p' | /usr/bin/busybox head -n1)"
+    fi
+    if [ -n "${label_dev}" ] && [ -b "${label_dev}" ]; then
+      echo "MT8176: found dedicated LABEL=ROCKNIX on ${label_dev}" >/dev/console
+      [ -z "${RUN_FSCK_DISKS:-}" ] && RUN_FSCK_DISKS="${boot} ${disk}"
+      return 0
+    fi
+
+    # 2. Scan external microSD candidates (mmc1/mmc2 — never mmc0 eMMC!)
+    seen_info=""
+    for dev in /dev/mmcblk1p1 /dev/mmcblk1p2 /dev/mmcblk1 /dev/mmcblk2p1 /dev/mmcblk2p2 /dev/mmcblk2; do
+      [ -b "${dev}" ] || continue
+      if /usr/bin/busybox mount -t vfat -o rw,noatime "${dev}" /flash 2>/dev/null || \
+         /usr/bin/busybox mount -t exfat -o rw,noatime "${dev}" /flash 2>/dev/null || \
+         /usr/bin/busybox mount -o rw,noatime "${dev}" /flash 2>/dev/null; then
+        if [ -f /flash/ROCKNIX/SYSTEM ] && [ -f /flash/ROCKNIX/STORAGE.ext4 ]; then
+          echo "MT8176: loop-booting /ROCKNIX/{SYSTEM,STORAGE.ext4} from ${dev}" >/dev/console
+          echo "MT8176: loop-booting /ROCKNIX/{SYSTEM,STORAGE.ext4} from ${dev}" >/dev/kmsg
+          IMAGE_SYSTEM="ROCKNIX/SYSTEM"
+          RUN_FSCK="no"
+          UPDATE_DISABLED="yes"
+
+          # Already mounted rw at /flash (required for rw STORAGE.ext4 loop mount)
+          mount_flash() {
+            progress "Flash (microSD) already mounted rw for loop-boot"
+          }
+
+          mount_storage() {
+            local storage_img="/flash/ROCKNIX/STORAGE.ext4"
+            local n loop_dev rc
+
+            progress "Mounting loop storage ${storage_img}"
+
+            # Ensure loop device nodes exist
+            for n in 0 1 2 3; do
+              [ -b "/dev/loop${n}" ] || /usr/bin/busybox mknod -m 660 "/dev/loop${n}" b 7 "${n}" 2>/dev/null || true
+            done
+
+            # Check/repair ext4 loop image cleanly (exit 0 or 1 are safe)
+            if [ -x /usr/sbin/fsck.ext4 ]; then
+              /usr/sbin/fsck.ext4 -p "${storage_img}" >/dev/fsck-storage.log 2>&1
+              rc=$?
+              echo "MT8176: fsck.ext4 STORAGE.ext4 rc=${rc}" >/dev/kmsg
+            elif [ -x /usr/sbin/e2fsck ]; then
+              /usr/sbin/e2fsck -p "${storage_img}" >/dev/fsck-storage.log 2>&1
+              rc=$?
+              echo "MT8176: e2fsck STORAGE.ext4 rc=${rc}" >/dev/kmsg
+            fi
+
+            if /usr/bin/busybox mount -t ext4 -o rw,loop,noatime "${storage_img}" /storage 2>/dev/null; then
+              return 0
+            fi
+
+            # Explicit losetup fallback
+            loop_dev="$(/usr/bin/busybox losetup -f 2>/dev/null || echo /dev/loop1)"
+            if /usr/bin/busybox losetup "${loop_dev}" "${storage_img}" 2>/dev/null && \
+               /usr/bin/busybox mount -t ext4 -o rw,noatime "${loop_dev}" /storage 2>/dev/null; then
+              return 0
+            fi
+
+            error "mount_storage" "Failed to loop-mount ${storage_img} on /storage"
+          }
+
+          return 0
+        fi
+        if [ "${wait_i}" -eq 29 ]; then
+          entries="$(/usr/bin/busybox ls /flash 2>/dev/null | /usr/bin/busybox tr '\n' ' ')"
+          seen_info="${seen_info} ${dev}:[${entries}]"
+        fi
+        /usr/bin/busybox umount /flash 2>/dev/null || true
+      fi
+    done
+
+    wait_i=$((wait_i + 1))
+    [ "${wait_i}" -lt 30 ] && /usr/bin/busybox usleep 500000
+  done
+
+  if [ -n "${seen_info}" ]; then
+    echo "MT8176: mounted SD missing /ROCKNIX/{SYSTEM,STORAGE.ext4}:${seen_info}" >/dev/console
+    echo "MT8176: mounted SD missing /ROCKNIX/{SYSTEM,STORAGE.ext4}:${seen_info}" >/dev/kmsg
+  fi
+  echo "MT8176: neither LABEL=ROCKNIX nor /ROCKNIX/{SYSTEM,STORAGE.ext4} found; mmcblk: $(/usr/bin/busybox ls /dev/mmcblk* 2>/dev/null | /usr/bin/busybox tr '\n' ' ')" >/dev/console
+  return 0
+}

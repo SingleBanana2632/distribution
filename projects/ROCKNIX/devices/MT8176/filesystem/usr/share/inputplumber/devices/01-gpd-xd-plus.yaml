@@ -1,0 +1,45 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ShadowBlip/InputPlumber/main/rootfs/usr/share/inputplumber/schema/composite_device_v1.json
+version: 1
+kind: CompositeDevice
+name: GPD XD Plus
+
+matches:
+  - udev:
+      sys_path: /sys/firmware/devicetree/base
+      attributes:
+        - name: compatible
+          value: gpd,xdplus*
+  - udev:
+      sys_path: /sys/firmware/devicetree/base
+      attributes:
+        - name: model
+          value: GPD XD Plus
+
+maximum_sources: 3
+single_source: false
+
+source_devices:
+  - group: gamepad
+    evdev:
+      name: GPD XD Plus Gamepad
+      phys_path: xdplus-gamepad/input0
+      handler: event*
+    capability_map_id: gpd_xd_plus
+  - group: gamepad
+    evdev:
+      name: mtk-kpd
+      handler: event*
+    capability_map_id: gpd_xd_plus
+  - group: gamepad
+    evdev:
+      name: mtk-pmic-keys
+      handler: event*
+    capability_map_id: gpd_xd_plus
+
+options:
+  auto_manage: true
+
+target_devices:
+  - ds5
+  - keyboard
+  - mouse

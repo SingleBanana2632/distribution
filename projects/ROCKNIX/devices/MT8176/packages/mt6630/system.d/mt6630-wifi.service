@@ -1,0 +1,12 @@
+[Unit]
+Description=GPD XD+ MT6630 Wi-Fi/WMT loader
+After=local-fs.target systemd-modules-load.service kernel-overlays.service
+Before=network-pre.target iwd.service wpa_supplicant.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/xdplus-mt6630-init
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,24 @@
+From: ROCKNIX GPD XD+ bring-up (AI-assisted)
+Subject: [PATCH] pvr: enable disk cache on device->vk.mem_cache
+
+Remove .skip_disk_cache = true when creating device->vk.mem_cache so
+pipelines created with VK_NULL_HANDLE persist to the driver disk cache
+(/storage/.cache/mesa_shader_cache), matching radv, hk, and panvk.
+
+Without this, applications and cores that do not supply their own
+VkPipelineCache recompile pipelines on every launch.
+
+AI-assisted provenance: prepared during Stage 2 ROCKNIX bring-up on
+GPD XD+ (PowerVR Rogue GX6250).
+---
+--- a/src/imagination/vulkan/pvr_arch_device.c
++++ b/src/imagination/vulkan/pvr_arch_device.c
+@@ -1083,7 +1083,6 @@
+    device->vk.mem_cache = vk_pipeline_cache_create(
+       &device->vk,
+-      &(struct vk_pipeline_cache_create_info){ .weak_ref = true,
+-                                              .skip_disk_cache = true },
++      &(struct vk_pipeline_cache_create_info){ .weak_ref = true },
+       NULL);
+ 
+    simple_mtx_init(&device->pcache_shared_mtx, mtx_plain);

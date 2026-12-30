@@ -8,6 +8,13 @@ PKG_SHA256="89d4c3bf09fac8968f4198d00a6328e5e0df02f18d4b17b8eedc6b1a5773ae6b"
 PKG_LICENSE="OSS"
 PKG_SITE="http://www.mesa3d.org/"
 PKG_URL="https://gitlab.freedesktop.org/mesa/mesa/-/archive/mesa-${PKG_VERSION}/mesa-mesa-${PKG_VERSION}.tar.gz"
+
+if [ "${DEVICE}" = "MT8176" ]; then
+  PKG_VERSION="497c968c7bfd74add665240cdf02c35262d04ae5"
+  PKG_SHA256="fd4eb858c8dcea2518dac9119d425bfd08e28a2fa668e4fe933c9530083d3c4a"
+  PKG_URL="https://github.com/gpd-xdplus/mesa/archive/${PKG_VERSION}.tar.gz"
+  PKG_SKIP_PATCHES="yes"
+fi
 PKG_DEPENDS_HOST="toolchain:host expat:host libclc:host libdrm:host llvm:host Mako:host pyyaml:host spirv-tools:host"
 PKG_DEPENDS_TARGET="toolchain expat libdrm Mako:host pyyaml:host"
 PKG_LONGDESC="Mesa is a 3-D graphics library with an API."
@@ -17,6 +24,10 @@ get_graphicdrivers
 
 if listcontains "${GRAPHIC_DRIVERS}" "panfrost"; then
   PKG_DEPENDS_TARGET+=" mesa:host"
+fi
+
+if listcontains "${GRAPHIC_DRIVERS}" "imagination"; then
+  PKG_DEPENDS_TARGET+=" mesa:host spirv-tools"
 fi
 
 PKG_MESON_OPTS_HOST="-Dglvnd=disabled \
@@ -52,6 +63,16 @@ PKG_MESON_OPTS_TARGET="-Dc_link_args=-lgcc \
 if listcontains "${GRAPHIC_DRIVERS}" "panfrost"; then
   # These options require that we have built mesa host as specified above
   PKG_MESON_OPTS_TARGET+=" -Dmesa-clc=system \
+                           -Dprecomp-compiler=system"
+fi
+
+if listcontains "${GRAPHIC_DRIVERS}" "imagination"; then
+  PKG_MESON_OPTS_HOST="${PKG_MESON_OPTS_HOST/-Dvulkan-drivers=/-Dvulkan-drivers=imagination -Dimagination-uscgen-devices=gx6250}"
+  if [ "${DEVICE}" = "MT8176" ]; then
+    PKG_MESON_OPTS_HOST="${PKG_MESON_OPTS_HOST/-Dtools=panfrost/-Dtools=}"
+  fi
+  PKG_MESON_OPTS_TARGET+=" -Dimagination-uscgen-devices=gx6250 \
+                           -Dmesa-clc=system \
                            -Dprecomp-compiler=system"
 fi
 
@@ -102,6 +123,30 @@ if [ "${VULKAN_SUPPORT}" = "yes" ]; then
 else
   PKG_MESON_OPTS_TARGET+=" -Dvulkan-drivers="
 fi
+
+post_unpack() {
+  if [ "${DEVICE}" = "MT8176" ]; then
+    local patch_file
+    for patch_file in "${PROJECT_DIR}/${PROJECT}/devices/${DEVICE}/patches/${PKG_NAME}"/*.patch; do
+      [ -f "${patch_file}" ] || continue
+      build_msg "CLR_APPLY_PATCH" "APPLY PATCH (device)" "${patch_file#"${ROOT}/"}" "indent"
+      patch -d "${PKG_BUILD}" -p1 < "${patch_file}"
+    done
+  fi
+}
+
+makeinstall_host() {
+  if listcontains "${GRAPHIC_DRIVERS}" "imagination"; then
+    mkdir -p "${TOOLCHAIN}/bin"
+    for tool in mesa_clc vtn_bindgen2 pdsc_precomp pco_clc; do
+      found="$(find "${PKG_BUILD}/.${HOST_NAME}" -type f -executable -name "${tool}" | head -n1 || true)"
+      if [ -n "${found}" ]; then
+        cp -f "${found}" "${TOOLCHAIN}/bin/${tool}"
+        chmod 755 "${TOOLCHAIN}/bin/${tool}"
+      fi
+    done
+  fi
+}
 
 post_makeinstall_target() {
   # While this likely breaks panfrost vulkan, it does fix vulkaninfo on libmali-vulkan

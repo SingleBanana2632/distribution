@@ -1,0 +1,17 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0
+# Copyright (C) 2026 ROCKNIX (https://github.com/ROCKNIX)
+
+# Enable ROCKNIX native USB NCM networking by default on first boot so SSH
+# works at 10.42.0.2 (DHCP host 10.42.0.1) before Wi-Fi blobs are staged.
+mkdir -p /storage/.cache/usbgadget
+if [ ! -f /storage/.cache/usbgadget/usbgadget.conf ]; then
+  echo "USB_MODE=cdc" >/storage/.cache/usbgadget/usbgadget.conf
+fi
+if [ ! -f /storage/.cache/usbgadget/network.conf ]; then
+  cat <<'CONF' >/storage/.cache/usbgadget/network.conf
+IP=10.42.0.2
+NETMASK=255.255.255.0
+HOSTIP=10.42.0.1
+CONF
+fi

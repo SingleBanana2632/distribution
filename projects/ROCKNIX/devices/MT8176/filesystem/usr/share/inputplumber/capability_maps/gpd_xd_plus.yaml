@@ -1,0 +1,255 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ShadowBlip/InputPlumber/main/rootfs/usr/share/inputplumber/schema/capability_map_v2.json
+version: 2
+kind: CapabilityMap
+name: GPD XD Plus Mapping
+id: gpd_xd_plus
+
+mapping:
+  # Face buttons (Linux evdev BTN_NORTH=X left, BTN_WEST=Y top -> positional North/West)
+  - name: South Button
+    source_events:
+      - evdev:
+          event_type: KEY
+          event_code: BTN_SOUTH
+          value_type: button
+    target_event:
+      gamepad:
+        button: South
+
+  - name: East Button
+    source_events:
+      - evdev:
+          event_type: KEY
+          event_code: BTN_EAST
+          value_type: button
+    target_event:
+      gamepad:
+        button: East
+
+  # InputPlumber dualsense.rs maps North->Square (Left, b3) and West->Triangle (Top, b2).
+  - name: North Button (DS5 Square -> Left / X)
+    source_events:
+      - evdev:
+          event_type: KEY
+          event_code: BTN_NORTH
+          value_type: button
+    target_event:
+      gamepad:
+        button: North
+
+  - name: West Button (DS5 Triangle -> Top / Y)
+    source_events:
+      - evdev:
+          event_type: KEY
+          event_code: BTN_WEST
+          value_type: button
+    target_event:
+      gamepad:
+        button: West
+
+  # Shoulders and triggers
+  - name: Left Bumper
+    source_events:
+      - evdev:
+          event_type: KEY
+          event_code: BTN_TL
+          value_type: button
+    target_event:
+      gamepad:
+        button: LeftBumper
+
+  - name: Right Bumper
+    source_events:
+      - evdev:
+          event_type: KEY
+          event_code: BTN_TR
+          value_type: button
+    target_event:
+      gamepad:
+        button: RightBumper
+
+  - name: Left Trigger
+    source_events:
+      - evdev:
+          event_type: KEY
+          event_code: BTN_TL2
+          value_type: trigger
+    target_event:
+      gamepad:
+        trigger:
+          name: LeftTrigger
+
+  - name: Right Trigger
+    source_events:
+      - evdev:
+          event_type: KEY
+          event_code: BTN_TR2
+          value_type: trigger
+    target_event:
+      gamepad:
+        trigger:
+          name: RightTrigger
+
+  # Select / Start / Stick clicks
+  - name: Select Button
+    source_events:
+      - evdev:
+          event_type: KEY
+          event_code: BTN_SELECT
+          value_type: button
+    target_event:
+      gamepad:
+        button: Select
+
+  - name: Start Button
+    source_events:
+      - evdev:
+          event_type: KEY
+          event_code: BTN_START
+          value_type: button
+    target_event:
+      gamepad:
+        button: Start
+
+  - name: Left Stick Click
+    source_events:
+      - evdev:
+          event_type: KEY
+          event_code: BTN_THUMBL
+          value_type: button
+    target_event:
+      gamepad:
+        button: LeftStick
+
+  - name: Right Stick Click
+    source_events:
+      - evdev:
+          event_type: KEY
+          event_code: BTN_THUMBR
+          value_type: button
+    target_event:
+      gamepad:
+        button: RightStick
+
+  # D-Pad (xdplus-gamepad native profile reports ABS_HAT0X / ABS_HAT0Y)
+  - name: Dpad Left
+    source_events:
+      - evdev:
+          event_type: ABS
+          event_code: ABS_HAT0X
+          value_type: button
+          axis_direction: negative
+    target_event:
+      gamepad:
+        button: DPadLeft
+
+  - name: Dpad Right
+    source_events:
+      - evdev:
+          event_type: ABS
+          event_code: ABS_HAT0X
+          value_type: button
+          axis_direction: positive
+    target_event:
+      gamepad:
+        button: DPadRight
+
+  - name: Dpad Up
+    source_events:
+      - evdev:
+          event_type: ABS
+          event_code: ABS_HAT0Y
+          value_type: button
+          axis_direction: negative
+    target_event:
+      gamepad:
+        button: DPadUp
+
+  - name: Dpad Down
+    source_events:
+      - evdev:
+          event_type: ABS
+          event_code: ABS_HAT0Y
+          value_type: button
+          axis_direction: positive
+    target_event:
+      gamepad:
+        button: DPadDown
+
+  # Dual analog sticks (60..196, flat=16, center=128)
+  - name: Left Stick
+    source_events:
+      - evdev:
+          event_type: ABS
+          event_code: ABS_X
+          value_type: joystick_x
+      - evdev:
+          event_type: ABS
+          event_code: ABS_Y
+          value_type: joystick_y
+    target_event:
+      gamepad:
+        axis:
+          name: LeftStick
+
+  - name: Right Stick
+    source_events:
+      - evdev:
+          event_type: ABS
+          event_code: ABS_RX
+          value_type: joystick_x
+      - evdev:
+          event_type: ABS
+          event_code: ABS_RY
+          value_type: joystick_y
+    target_event:
+      gamepad:
+        axis:
+          name: RightStick
+
+  # Center-row and PMIC keys
+  - name: Guide Button
+    source_events:
+      - evdev:
+          event_type: KEY
+          event_code: KEY_HOMEPAGE
+          value_type: button
+    target_event:
+      gamepad:
+        button: Guide
+
+  - name: Power Key
+    source_events:
+      - evdev:
+          event_type: KEY
+          event_code: KEY_POWER
+          value_type: button
+    target_event:
+      keyboard: KeyPower
+
+  - name: Menu Key
+    source_events:
+      - evdev:
+          event_type: KEY
+          event_code: KEY_APPSELECT
+          value_type: button
+    target_event:
+      keyboard: KeyF1
+
+  - name: Back Key
+    source_events:
+      - evdev:
+          event_type: KEY
+          event_code: KEY_BACK
+          value_type: button
+    target_event:
+      keyboard: KeyEsc
+
+  - name: Controller Mode Key
+    source_events:
+      - evdev:
+          event_type: KEY
+          event_code: KEY_F12
+          value_type: button
+    target_event:
+      keyboard: KeyF12

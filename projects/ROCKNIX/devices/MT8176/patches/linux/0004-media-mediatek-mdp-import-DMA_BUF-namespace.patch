@@ -1,0 +1,14 @@
+From: ROCKNIX GPD-XD-Plus Port <rocknix@local>
+Subject: [PATCH] media: mediatek: mdp: import DMA_BUF namespace
+
+mtk_mdp_m2m.c calls dma_buf_attach/map/unmap/detach/put, which live in
+the DMA_BUF namespace. Import it so mtk-mdp passes modpost as a module
+(CONFIG_VIDEO_MEDIATEK_MDP=m).
+---
+--- a/drivers/media/platform/mediatek/mdp/mtk_mdp_core.c	2026-12-27 01:13:40.146384168 -0500
++++ b/drivers/media/platform/mediatek/mdp/mtk_mdp_core.c	2026-12-27 01:13:40.150251068 -0500
+@@ -350,3 +350,4 @@
+ MODULE_AUTHOR("Houlong Wei <houlong.wei@mediatek.com>");
+ MODULE_DESCRIPTION("Mediatek image processor driver");
+ MODULE_LICENSE("GPL v2");
++MODULE_IMPORT_NS(DMA_BUF);

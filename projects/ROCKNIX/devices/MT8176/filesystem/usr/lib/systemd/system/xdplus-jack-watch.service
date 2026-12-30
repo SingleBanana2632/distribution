@@ -1,0 +1,14 @@
+[Unit]
+Description=GPD XD+ 3.5mm headphone jack auto-router
+After=sound.target pipewire.service wireplumber.service
+PartOf=wireplumber.service
+
+[Service]
+Type=simple
+ExecStartPre=/bin/sh -c 'i=0; while [ $i -lt 30 ]; do XDG_RUNTIME_DIR=/run/0-runtime-dir pactl list short sinks 2>/dev/null | grep -q sound_card0 && break; sleep 0.25; i=$((i+1)); done; sleep 0.5'
+ExecStart=/usr/bin/xdplus-jack-watch
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

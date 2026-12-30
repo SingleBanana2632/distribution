@@ -98,6 +98,10 @@ SM8550:
 	PROJECT=ROCKNIX DEVICE=SM8550 ARCH=arm ./scripts/build_distro
 	PROJECT=ROCKNIX DEVICE=SM8550 ARCH=aarch64 ./scripts/build_distro
 
+MT8176:
+	unset DEVICE_ROOT
+	PROJECT=ROCKNIX DEVICE=MT8176 ARCH=aarch64 ./scripts/build_distro
+
 SM7675:
 	unset DEVICE_ROOT
 	PROJECT=ROCKNIX DEVICE=SM7675 ARCH=aarch64 ./scripts/build_distro

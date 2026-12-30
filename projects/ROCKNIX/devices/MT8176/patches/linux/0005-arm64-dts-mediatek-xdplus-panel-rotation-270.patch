@@ -1,0 +1,23 @@
+From: ROCKNIX GPD XD+ bring-up (AI-assisted)
+Subject: [PATCH] arm64: dts: mediatek: gpd-xdplus: set panel rotation = <270>
+
+The GPD XD+ DSI panel is natively portrait (720x1280) mounted in landscape,
+matching fbcon=rotate:3 and DEVICE_MAIN_SCREEN_ROTATION="270".
+
+panel-gpd-xdplus does not parse DT rotation, so this does not alter KMS
+mode orientation; however rocknix-splash scans /proc/device-tree for a
+4-byte big-endian "rotation" property and rotates its SVG logo accordingly.
+
+AI-assisted provenance: generated during Stage 2A ROCKNIX bring-up.
+---
+--- a/arch/arm64/boot/dts/mediatek/mt8173-gpd-xdplus.dts
++++ b/arch/arm64/boot/dts/mediatek/mt8173-gpd-xdplus.dts
+@@ -754,6 +754,8 @@
+ 		 * the kernel claims PWM0 away from whatever LK left on.
+ 		 */
+ 		backlight = <&backlight>;
++		/* Matches fbcon=rotate:3 / DEVICE_MAIN_SCREEN_ROTATION=270 for rocknix-splash */
++		rotation = <270>;
+ 
+ 		port {
+ 			panel_in: endpoint {

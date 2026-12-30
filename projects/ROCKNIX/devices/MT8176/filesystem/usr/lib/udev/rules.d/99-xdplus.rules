@@ -1,0 +1,19 @@
+# GPD XD+ (xdplus) Stage 1 udev rules
+
+# Non-root access to DRM / PowerVR render nodes
+SUBSYSTEM=="drm", KERNEL=="card*", GROUP="video", MODE="0660"
+SUBSYSTEM=="drm", KERNEL=="renderD*", GROUP="render", MODE="0660"
+
+# PWM backlight brightness writable by video group
+ACTION=="add", SUBSYSTEM=="backlight", RUN+="/bin/chgrp video /sys/class/backlight/%k/brightness", RUN+="/bin/chmod g+w /sys/class/backlight/%k/brightness"
+
+# Built-in GPD XD+ Gamepad (drivers/input/joystick/xdplus-gamepad.c)
+ACTION=="add|change", SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="GPD XD Plus Gamepad", ENV{ID_INPUT}="1", ENV{ID_INPUT_JOYSTICK}="1", MODE="0664", GROUP="input"
+ACTION=="add|change", SUBSYSTEM=="input", KERNEL=="js*", ATTRS{name}=="GPD XD Plus Gamepad", MODE="0664", GROUP="input"
+
+# Clamshell Hall-effect lid switch (GPIO 124, SW_LID)
+ACTION=="add|change", SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="*lid*", ENV{ID_INPUT_SWITCH}="1", MODE="0664", GROUP="input"
+
+# GPD XD+ edt-ft5406 DTS already swaps/inverts axes into landscape;
+# counteract KWin's Rotated90 (270 deg) output transform on DSI-1.
+SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_TOUCHSCREEN}=="1", ENV{WL_OUTPUT}="DSI-1", ENV{LIBINPUT_CALIBRATION_MATRIX}="0 1 0 -1 0 1"

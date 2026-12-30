@@ -1,0 +1,60 @@
+#!/bin/sh
+# GPD XD+ (xdplus) ALSA mixer routing helper for MT6391 codec (card: mtkmt6391)
+# PipeWire manages master volume; this script manages AFE DPCM & jack/mic routing.
+
+set -eu
+
+CARD="${XDPLUS_ALSA_CARD:-mtkmt6391}"
+if ! aplay -l 2>/dev/null | grep -q "card [0-9]*: ${CARD} "; then
+  CARD="0"
+fi
+
+case "${1:-status}" in
+  speaker)
+    amixer -c "$CARD" cset name='O03 I05 Switch' on
+    amixer -c "$CARD" cset name='O04 I06 Switch' on
+    amixer -c "$CARD" cset name='Output Select' 'Speaker'
+    amixer -c "$CARD" cset name='Speaker_Channel_Select' 'Stereo'
+    amixer -c "$CARD" cset name='Speaker_PGAL_GAIN' '4Db'
+    amixer -c "$CARD" cset name='Speaker_PGAR_GAIN' '4Db'
+    ;;
+  headphones)
+    amixer -c "$CARD" cset name='O03 I05 Switch' on
+    amixer -c "$CARD" cset name='O04 I06 Switch' on
+    amixer -c "$CARD" cset name='Output Select' 'Headphone'
+    amixer -c "$CARD" cset name='Headset_PGAL_GAIN' '0Db'
+    amixer -c "$CARD" cset name='Headset_PGAR_GAIN' '0Db'
+    ;;
+  both)
+    amixer -c "$CARD" cset name='O03 I05 Switch' on
+    amixer -c "$CARD" cset name='O04 I06 Switch' on
+    amixer -c "$CARD" cset name='Output Select' 'Headphone and Speaker'
+    amixer -c "$CARD" cset name='Speaker_PGAL_GAIN' '4Db'
+    amixer -c "$CARD" cset name='Speaker_PGAR_GAIN' '4Db'
+    amixer -c "$CARD" cset name='Headset_PGAL_GAIN' '0Db'
+    amixer -c "$CARD" cset name='Headset_PGAR_GAIN' '0Db'
+    ;;
+  mic)
+    amixer -c "$CARD" cset name='O09 I03 Switch' on
+    amixer -c "$CARD" cset name='O10 I04 Switch' on
+    amixer -c "$CARD" cset name='Preamp1 Mux' 'AIN1'
+    amixer -c "$CARD" cset name='Audio_PGA1_Setting' '20Db'
+    ;;
+  micoff)
+    amixer -c "$CARD" cset name='Preamp1 Mux' 'None'
+    amixer -c "$CARD" cset name='O09 I03 Switch' off
+    amixer -c "$CARD" cset name='O10 I04 Switch' off
+    ;;
+  mute)
+    amixer -c "$CARD" cset name='Output Select' 'Off'
+    amixer -c "$CARD" cset name='O03 I05 Switch' off
+    amixer -c "$CARD" cset name='O04 I06 Switch' off
+    ;;
+  status)
+    amixer -c "$CARD" contents | grep -A2 -E "O03 I05 Switch|O04 I06 Switch|O09 I03 Switch|O10 I04 Switch|Output Select|Speaker_PGAL_GAIN|Speaker_PGAR_GAIN|Headset_PGAL_GAIN|Headset_PGAR_GAIN|Speaker_Channel_Select|Preamp1 Mux|Audio_PGA1_Setting" || true
+    ;;
+  *)
+    echo "Usage: $0 {speaker|headphones|both|mic|micoff|mute|status}" >&2
+    exit 1
+    ;;
+esac

@@ -1,0 +1,9 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0
+# Copyright (C) 2026 ROCKNIX (https://github.com/ROCKNIX)
+
+. /etc/profile.d/001-functions
+
+if [ -z "$(get_setting "3ds.async_shader_compilation")" ]; then
+  set_setting "3ds.async_shader_compilation" "0"
+fi

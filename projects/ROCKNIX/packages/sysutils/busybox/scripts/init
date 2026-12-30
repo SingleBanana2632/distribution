@@ -1292,6 +1292,8 @@ fi
 
 debug_msg "Unique identifier for this client: ${MACHINE_UID:-NOT AVAILABLE}"
 
+type device_prepare_mounts >/dev/null 2>&1 && device_prepare_mounts
+
 # main boot sequence
 for BOOT_STEP in \
     load_modules \

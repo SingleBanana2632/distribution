@@ -1,0 +1,21 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0
+# Copyright (C) 2026 ROCKNIX (https://github.com/ROCKNIX)
+
+RA_CFG="/storage/.config/retroarch/retroarch.cfg"
+[ -f "${RA_CFG}" ] || exit 0
+
+set_ra() {
+  local key="$1" val="$2"
+  if grep -q "^${key} = " "${RA_CFG}"; then
+    sed -i "s|^${key} = .*|${key} = \"${val}\"|" "${RA_CFG}"
+  else
+    echo "${key} = \"${val}\"" >> "${RA_CFG}"
+  fi
+}
+
+set_ra video_driver vulkan
+set_ra audio_latency 128
+set_ra input_menu_toggle f1
+set_ra input_menu_toggle_gamepad_combo 2
+set_ra input_quit_gamepad_combo 0

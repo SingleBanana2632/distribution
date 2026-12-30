@@ -13,7 +13,11 @@ PKG_LONGDESC="This package contains a precompiled kernel image and the modules."
 PKG_IS_KERNEL_PKG="yes"
 PKG_STAMP="${KERNEL_TARGET} ${KERNEL_MAKE_EXTRACMD}"
 
-PKG_PATCH_DIRS="${LINUX} mainline ${DEVICE} default"
+if [ "${DEVICE}" = "MT8176" ]; then
+  PKG_PATCH_DIRS="${DEVICE}"
+else
+  PKG_PATCH_DIRS="${LINUX} mainline ${DEVICE} default"
+fi
 
 [[ "${DEVICE}" =~ "RK3326|RK3399|S922X|H700" ]] && PKG_PATCH_DIRS+=" rocknix-joypad"
 [[ "${DEVICE}" == RK* ]] && PKG_PATCH_DIRS+=" mainline-rockchip"
@@ -61,6 +65,11 @@ case ${DEVICE} in
     PKG_SHA256="9df30b02dd8102bbd0be52556288ef6889ddbe7f1ddb96fbf847d0becf3eacac"
     PKG_URL="https://www.kernel.org/pub/linux/kernel/v${PKG_VERSION/.*/}.x/${PKG_NAME}-${PKG_VERSION}.tar.xz"
     ;;
+  MT8176)
+    PKG_VERSION="121b741e540068083ce6be5eeffee81c32041b2f"
+    PKG_SHA256="deeaa3be5390462945575f4df1ce5214adf3839fbd36d959cdb35f5763b3fa38"
+    PKG_URL="https://github.com/gpd-xdplus/linux-6.12/archive/${PKG_VERSION}.tar.gz"
+    ;;
 esac
 
 PKG_KERNEL_CFG_FILE=$(kernel_config_path) || die
@@ -91,8 +100,12 @@ done
 
 if [ "${DEVICE}" = "RK3326" -o "${DEVICE}" = "RK3566" ]; then
   PKG_DEPENDS_UNPACK+=" generic-dsi"
-elif [ "${DEVICE}" = "SM8250" -o "${DEVICE}" = "H700" -o "${DEVICE}" = "SM8650" -o "${DEVICE}" = "SM8750" -o "${DEVICE}" = "SDM845" ]; then
+elif [ "${DEVICE}" = "SM8250" -o "${DEVICE}" = "H700" -o "${DEVICE}" = "SM8650" -o "${DEVICE}" = "SM8750" -o "${DEVICE}" = "SDM845" -o "${DEVICE}" = "MT8176" ]; then
   PKG_DEPENDS_UNPACK+=" kernel-firmware"
+fi
+
+if [ "${DEVICE}" = "MT8176" ]; then
+  PKG_DEPENDS_TARGET+=" powervr-firmware"
 fi
 
 # SM8650/SM8750 build device-specific firmware blobs into the kernel, so the
@@ -305,6 +318,14 @@ pre_make_target() {
 
     ${PKG_BUILD}/scripts/config --set-str CONFIG_EXTRA_FIRMWARE "${FW_LIST}"
     ${PKG_BUILD}/scripts/config --set-str CONFIG_EXTRA_FIRMWARE_DIR "external-firmware"
+  elif [ "${TARGET_ARCH}" = "aarch64" -a "${DEVICE}" = "MT8176" ]; then
+    mkdir -p ${PKG_BUILD}/external-firmware/powervr
+    cp -Lv $(get_install_dir powervr-firmware)/$(get_full_firmware_dir)/powervr/rogue_4.40.2.51_v1.fw       ${PKG_BUILD}/external-firmware/powervr/
+
+    FW_LIST="$(find ${PKG_BUILD}/external-firmware -type f | sed 's|.*external-firmware/||' | sort | xargs)"
+
+    ${PKG_BUILD}/scripts/config --set-str CONFIG_EXTRA_FIRMWARE "${FW_LIST}"
+    ${PKG_BUILD}/scripts/config --set-str CONFIG_EXTRA_FIRMWARE_DIR "external-firmware"
   fi
 
   # cfg80211 requests regulatory.db as soon as it initialises. Built in (=y on
@@ -420,6 +441,11 @@ makeinstall_target() {
         cp -v ${dtb} ${INSTALL}/usr/share/bootloader/dtbs
       fi
     done
+  fi
+
+  if [ "${BOOTLOADER}" = "mt8176-bootimg" ]; then
+    mkdir -p ${INSTALL}/usr/share/bootloader/dtbs
+    cp -v arch/${TARGET_KERNEL_ARCH}/boot/dts/mediatek/mt8173-gpd-xdplus.dtb ${INSTALL}/usr/share/bootloader/dtbs/
   fi
 
   if [ "${BOOTLOADER}" = "u-boot" ]; then
