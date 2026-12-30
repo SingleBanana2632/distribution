@@ -237,6 +237,11 @@ execute_kill() {
   ) &
 }
 
+### Easy to press by accident, so leave ES alone when no game is running.
+execute_func_kill() {
+  [ "$(cat /tmp/.process-kill-data 2>/dev/null)" = "emulationstation" ] || execute_kill
+}
+
 execute_action() {
   ${DEBUG} && log $0 "${1}|${FN_A_PRESSED}|${FN_B_PRESSED}|${DPAD_UP_PRESSED}|${DPAD_DOWN_PRESSED}|${DPAD_RIGHT_PRESSED}|${DPAD_LEFT_PRESSED}"
   if [ "${FN_A_PRESSED}" = true ] && [ "${FN_B_PRESSED}" = true ]; then
@@ -408,8 +413,8 @@ set +e
           ${DEBUG} && log $0 "${FUNCTION_MODIFIER_A_EVENT}: Pressed"
           FN_A_PRESSED=true
           if [ "${FUNC_KILL_COMBO}" = true ] && [ "${FN_B_PRESSED}" = true ]; then
-            ${DEBUG} && log $0 "Function A+B kill combo: execute_kill"
-            execute_kill
+            ${DEBUG} && log $0 "Function A+B kill combo"
+            execute_func_kill
           fi
           [ "${TOUCHSCREEN_EVENTS}" = true ] && touch_grab
         elif [[ "${line}" =~ ${RELEASE} ]]; then
@@ -423,8 +428,8 @@ set +e
           ${DEBUG} && log $0 "${FUNCTION_MODIFIER_B_EVENT}: Pressed"
           FN_B_PRESSED=true
           if [ "${FUNC_KILL_COMBO}" = true ] && [ "${FN_A_PRESSED}" = true ]; then
-            ${DEBUG} && log $0 "Function A+B kill combo: execute_kill"
-            execute_kill
+            ${DEBUG} && log $0 "Function A+B kill combo"
+            execute_func_kill
           fi
         elif [[ "${line}" =~ ${RELEASE} ]]; then
           ${DEBUG} && log $0 "${FUNCTION_MODIFIER_B_EVENT}: Released"
