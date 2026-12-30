@@ -151,8 +151,7 @@ powersave_governors() {
   local CURR_CPU_GOVERNOR="$(cat ${CPU_FREQ}/scaling_governor)"
   local CURR_GPU_GOVERNOR="$(cat ${GPU_FREQ}/governor)"
 
-  set_setting sleep.cpugovernor "${CURR_CPU_GOVERNOR:-ondemand}"
-  set_setting sleep.gpugovernor "${CURR_GPU_GOVERNOR:-simple_ondemand}"
+  echo "${CURR_CPU_GOVERNOR:-ondemand} ${CURR_GPU_GOVERNOR:-simple_ondemand}" > "${GOVERNORS_FILE}"
 
   # Set all governors to powersave
   set_cpu_gov powersave
@@ -162,18 +161,18 @@ powersave_governors() {
 restore_governors() {
   ${DEBUG} && log $0 "Restore CPU/GPU governors"
 
-  # Grab the old governors
-  local PRE_SUSPEND_CPU_GOVERNOR=$(get_setting "sleep.cpugovernor")
+  # Nothing is saved if resume interrupted the suspend
+  [[ -f "${GOVERNORS_FILE}" ]] || return 0
 
-  local PRE_SUSPEND_GPU_GOVERNOR=$(get_setting "sleep.gpugovernor")
+  local PRE_SUSPEND_CPU_GOVERNOR PRE_SUSPEND_GPU_GOVERNOR
+  read -r PRE_SUSPEND_CPU_GOVERNOR PRE_SUSPEND_GPU_GOVERNOR < "${GOVERNORS_FILE}"
 
-  # Restore old governors, nothing is saved if resume interrupted the suspend
-  [[ -n "${PRE_SUSPEND_CPU_GOVERNOR}" ]] && set_cpu_gov "${PRE_SUSPEND_CPU_GOVERNOR}"
-  [[ -n "${PRE_SUSPEND_GPU_GOVERNOR}" ]] && set_gpu_gov "${PRE_SUSPEND_GPU_GOVERNOR}"
+  # Restore old governors
+  set_cpu_gov "${PRE_SUSPEND_CPU_GOVERNOR}"
+  set_gpu_gov "${PRE_SUSPEND_GPU_GOVERNOR}"
 
   # Clean up
-  del_setting "sleep.cpugovernor"
-  del_setting "sleep.gpugovernor"
+  rm -f "${GOVERNORS_FILE}"
 }
 
 park_cores() {
@@ -405,6 +404,9 @@ DELAY_FLAG_FILE_PATTERN="/var/run/shutdown-delay.flag"
 DELAY_FLAG_FILE="${DELAY_FLAG_FILE_PATTERN}.${PID}"
 POWER_SUSPEND_ACTIVE_FLAG_FILE="/var/run/power-fake-suspend-active.flag"
 LID_CLOSED_FLAG_FILE="/var/run/lid-closed.flag"
+
+# Governors to restore on resume
+GOVERNORS_FILE="/var/run/fake-suspend-governors"
 
 # Process to kill
 TO_KILL="rocknix-fake-suspend"
