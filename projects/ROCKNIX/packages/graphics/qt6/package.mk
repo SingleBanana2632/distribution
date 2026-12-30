@@ -75,6 +75,8 @@ pre_configure_host() {
                          -DQT_USE_CCACHE=ON \
                          -DQT_GENERATE_SBOM=OFF \
                          -DQT_FEATURE_icu=OFF \
+                         -DQT_FEATURE_clang=OFF \
+                         -DQT_FEATURE_qdoc=OFF \
                          -DINPUT_opengl=no \
                          -DBUILD_WITH_PCH=OFF"
 }
@@ -112,6 +114,8 @@ pre_configure_target(){
                            -DQT_BUILD_TESTS=OFF \
                            -DQT_USE_CCACHE=ON \
                            -DQT_FEATURE_xcb=ON \
+                           -DQT_FEATURE_clang=OFF \
+                           -DQT_FEATURE_qdoc=OFF \
                            -DQT_GENERATE_SBOM=OFF \
                            -DBUILD_WITH_PCH=OFF"
 }

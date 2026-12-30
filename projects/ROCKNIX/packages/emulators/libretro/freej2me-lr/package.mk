@@ -13,7 +13,7 @@ PKG_TOOLCHAIN="make"
 PKG_MAKE_OPTS_TARGET="-C src/libretro"
 
 pre_configure_target() {
-  ${TOOLCHAIN}/bin/ant
+  ${TOOLCHAIN}/bin/ant -Dsource.version=1.8 -Dtarget.version=1.8
 }
 
 makeinstall_target() {
