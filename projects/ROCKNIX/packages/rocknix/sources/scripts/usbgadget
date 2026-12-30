@@ -181,7 +181,6 @@ prepare_usb_network() {
 
     # Make NCM the first configuration
     ln -s ${g_cdc}/functions/ncm.usb0 ${g_cdc}/configs/c.1
-    # Expose Microsoft OS 1.0 descriptor (WINNCM) for Windows auto-bind
     ln -sf ${g_cdc}/configs/c.1 ${g_cdc}/os_desc
 
     if [ -n "$verbose" ]; then echo "Done."; fi

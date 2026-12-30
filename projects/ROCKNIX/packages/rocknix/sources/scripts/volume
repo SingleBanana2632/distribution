@@ -16,6 +16,7 @@ STEP=5
 case ${1} in
   "+"|"up")
     VOLUME=$(( ${VOLUME} + ${STEP} ))
+    pactl -- set-sink-mute @DEFAULT_SINK@ 0
   ;;
   "-"|"down")
     VOLUME=$(( ${VOLUME} - ${STEP} ))
@@ -38,12 +39,6 @@ elif [ -z "${VOLUME}" ]
 then
   VOLUME=50
 fi
-
-case ${1} in
-  "+"|"up"|"restore")
-    pactl -- set-sink-mute @DEFAULT_SINK@ 0
-  ;;
-esac
 
 pactl -- set-sink-volume @DEFAULT_SINK@ ${VOLUME}%
 set_setting "audio.volume" ${VOLUME}

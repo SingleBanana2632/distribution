@@ -50,6 +50,8 @@ fi
 ### to eliminate low audio on some devices.
  amixer -c ${ALSA_PRIMARY_CARD:-0} -q sset "Master" 100%
 
+pactl -- set-sink-mute @DEFAULT_SINK@ 0
+
 ### Now set the pipewire mixer volume
 /usr/bin/volume ${VOLUME}
 
