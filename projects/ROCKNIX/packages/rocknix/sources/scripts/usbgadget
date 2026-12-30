@@ -181,6 +181,8 @@ prepare_usb_network() {
 
     # Make NCM the first configuration
     ln -s ${g_cdc}/functions/ncm.usb0 ${g_cdc}/configs/c.1
+    # Expose Microsoft OS 1.0 descriptor (WINNCM) for Windows auto-bind
+    ln -sf ${g_cdc}/configs/c.1 ${g_cdc}/os_desc
 
     if [ -n "$verbose" ]; then echo "Done."; fi
 }
@@ -250,6 +252,7 @@ cleanup_usb_network() {
     if [ "$(cat ${g_cdc}/UDC)" != "" ]; then
         echo "" > ${g_cdc}/UDC
     fi
+    rm -f ${g_cdc}/os_desc/c.1
     rm -f ${g_cdc}/configs/c.1/ncm.usb0
     [ -d ${g_cdc}/functions/ncm.usb0 ] && rmdir ${g_cdc}/functions/ncm.usb0
     [ -d ${g_cdc}/configs/c.1/strings/0x409 ] && rmdir ${g_cdc}/configs/c.1/strings/0x409
