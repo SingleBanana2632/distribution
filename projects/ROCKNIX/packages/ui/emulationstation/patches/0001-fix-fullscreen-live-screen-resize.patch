@@ -1,0 +1,94 @@
+--- a/es-app/src/main.cpp
++++ b/es-app/src/main.cpp
+@@ -781,7 +781,9 @@
+ 
+ 				TRYCATCH("InputManager::parseEvent", InputManager::getInstance()->parseEvent(event, &window));
+ 
+-				if (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_RESIZED && Settings::getInstance()->getBool("Windowed"))
++				if (event.type == SDL_WINDOWEVENT &&
++					(event.window.event == SDL_WINDOWEVENT_RESIZED || event.window.event == SDL_WINDOWEVENT_SIZE_CHANGED) &&
++					event.window.data1 > 0 && event.window.data2 > 0)
+ 				{
+ 					if (Renderer::onScreenSizeChanged(event.window.data1, event.window.data2))
+ 					{
+--- a/es-core/src/renderers/Renderer.cpp
++++ b/es-core/src/renderers/Renderer.cpp
+@@ -1098,11 +1098,19 @@
+ 
+ 	bool onScreenSizeChanged(int width, int height)
+ 	{
+-		if (screenWidth == width && screenHeight == height)
++		int newScreenWidth = width;
++		int newScreenHeight = height;
++		if (screenRotate == 1 || screenRotate == 3)
++			std::swap(newScreenWidth, newScreenHeight);
++
++		if (windowWidth == width && windowHeight == height &&
++			screenWidth == newScreenWidth && screenHeight == newScreenHeight)
+ 			return false;
+ 
+-		windowWidth = screenWidth = width;
+-		windowHeight = screenHeight = height;
++		windowWidth = width;
++		windowHeight = height;
++		screenWidth = newScreenWidth;
++		screenHeight = newScreenHeight;
+ 
+ 		resetCache();
+ 		updateProjection();
+--- a/es-app/src/views/ViewController.cpp
++++ b/es-app/src/views/ViewController.cpp
+@@ -189,6 +189,8 @@
+ 
+ 	// Realign translation
+ 	mCamera.translation().x() = -(systemId * (float)Renderer::getScreenWidth());
++	if (forceImmediate)
++		mCamera.translation().y() = -systemList->getPosition().y();
+ 
+ 	mState.viewing = SYSTEM_SELECT;
+ 	mState.system = dest;
+@@ -354,6 +356,15 @@
+ 	if(mCurrentView)
+ 		target = mCurrentView->getPosition();
+ 
++	if (forceImmediate)
++	{
++		cancelAnimation(0);
++		mFadeOpacity = 0;
++		mCamera.translation() = -target;
++		updateHelpPrompts();
++		return;
++	}
++
+ 	// no need to animate, we're not going anywhere (probably goToNextGamelist() or goToPrevGamelist() when there's only 1 system)
+ 	if(target == -mCamera.translation() && !isAnimationPlaying(0))
+ 		return;
+@@ -1126,8 +1137,13 @@
+ 
+ void ViewController::reloadAll(Window* window, bool reloadTheme)
+ {
++	setSize((float)Renderer::getScreenWidth(), (float)Renderer::getScreenHeight());
++
+ 	if (reloadTheme)
++	{
+ 		Renderer::resetCache();
++		ThemeFileCache::getInstance().clear();
++	}
+ 
+ 	Utils::FileSystem::FileSystemCache::reset();
+ 
+@@ -1268,12 +1284,12 @@
+ 	}
+ 	else if(mState.viewing == SYSTEM_SELECT && system != nullptr)
+ 	{
+-		goToSystemView(system);
++		goToSystemView(system, true);
+ 		mSystemListView->goToSystem(system, false);
+ 		mCurrentView = mSystemListView;
+ 	}
+ 	else
+-		goToSystemView(SystemData::getFirstVisibleSystem());
++		goToSystemView(SystemData::getFirstVisibleSystem(), true);
+ 
+ 	if (reloadTheme)
+ 		ThemeFileCache::getInstance().clear();
