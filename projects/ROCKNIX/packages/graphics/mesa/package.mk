@@ -27,6 +27,7 @@ if listcontains "${GRAPHIC_DRIVERS}" "panfrost"; then
 fi
 
 if listcontains "${GRAPHIC_DRIVERS}" "imagination"; then
+  PKG_DEPENDS_HOST+=" glslang:host"
   PKG_DEPENDS_TARGET+=" mesa:host spirv-tools"
 fi
 
