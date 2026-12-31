@@ -1,0 +1,19 @@
+ASoC: mt8173-mt6391: make the HDMI jack an AVOUT jack
+
+hdmi-codec reports SND_JACK_LINEOUT, which a VIDEOOUT only jack drops, so
+"HDMI Jack" always read off. The HDMI output then stayed unavailable, no
+default sink was chosen and games had no sound on an HDMI monitor.
+
+--- a/sound/soc/mediatek/mt8173/mt8173-mt6391.c
++++ b/sound/soc/mediatek/mt8173/mt8173-mt6391.c
+@@ -109,8 +109,8 @@
+ 	struct snd_soc_component *codec = snd_soc_rtd_to_codec(rtd, 0)->component;
+ 	int ret;
+ 
+-	/* VIDEOOUT, not LINEOUT: Android would take that switch for a line jack. */
+-	ret = snd_soc_card_jack_new(rtd->card, "HDMI Jack", SND_JACK_VIDEOOUT,
++	/* AVOUT: hdmi-codec reports SND_JACK_LINEOUT, which a VIDEOOUT jack drops. */
++	ret = snd_soc_card_jack_new(rtd->card, "HDMI Jack", SND_JACK_AVOUT,
+ 				    &priv->hdmi_jack);
+ 	if (ret)
+ 		return ret;
