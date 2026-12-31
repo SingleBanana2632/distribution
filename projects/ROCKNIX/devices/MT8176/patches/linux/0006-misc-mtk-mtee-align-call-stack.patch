@@ -1,0 +1,30 @@
+misc: mtk-mtee: align the call stack for the overflow check
+
+tz_smc_318() points SP_EL1 at the call slot and leaves IRQs enabled, so
+interrupts can be taken on slot->stack. With CONFIG_VMAP_STACK, the
+exception entry code treats a stack pointer with bit THREAD_SHIFT set as
+an overflow. The stack sat at offset 16K in a 64K-aligned slot, so that
+bit was always set and any interrupt in the window caused:
+
+  Insufficient stack space to handle exception!
+  Kernel panic - not syncing: kernel stack overflow
+  pc : tz_smc_318.constprop.0+0x9c/0x11c
+
+Align the stack to THREAD_ALIGN, as for every other kernel stack.
+
+--- a/drivers/misc/mtk-mtee/tz_system.c
++++ b/drivers/misc/mtk-mtee/tz_system.c
+@@ -66,8 +66,11 @@
+  */
+ struct tz_slot {
+ 	u8 bounce[4][TEE_PARAM_MEM_LIMIT];
+-	/* Interrupts and their softirqs run here: a full kernel stack. */
+-	u8 stack[THREAD_SIZE];
++	/*
++	 * Interrupts and their softirqs run here: a full kernel stack, with
++	 * the alignment that the overflow check on exception entry relies on.
++	 */
++	u8 stack[THREAD_SIZE] __aligned(THREAD_ALIGN);
+ 	u8 ree[REE_SERVICE_BUFFER_SIZE] __aligned(64);
+ 	MTEEC_PARAM param[4];
+ 	u8 frame[256];
