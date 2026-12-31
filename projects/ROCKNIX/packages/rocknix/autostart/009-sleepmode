@@ -13,5 +13,12 @@ if [ -n "${MYSLEEPMODE}" ]
 then
   /usr/bin/suspendmode ${MYSLEEPMODE}
 else
-  /usr/bin/suspendmode mem
+  # The setting can be reset after the quirks ran, so ask the platform's default again.
+  QUIRK="/usr/lib/autostart/quirks/platforms/${HW_DEVICE}/030-suspend_mode"
+  if [ -x "${QUIRK}" ]
+  then
+    "${QUIRK}"
+  else
+    /usr/bin/suspendmode mem
+  fi
 fi

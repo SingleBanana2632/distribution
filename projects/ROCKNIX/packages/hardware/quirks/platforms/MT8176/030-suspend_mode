@@ -14,6 +14,7 @@ if [ ! -e "${INIT_STAMP}" ]; then
   touch "${INIT_STAMP}"
 elif [ -z "$(get_setting system.suspendmode)" ]; then
   /usr/bin/suspendmode off
+  set_setting system.suspend.park_cores 0
 fi
 
 # Enable clean software shutdown on ~5s Power-button hold while keeping short press for suspend.
