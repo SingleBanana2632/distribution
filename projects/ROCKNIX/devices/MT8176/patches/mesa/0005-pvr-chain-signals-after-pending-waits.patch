@@ -1,0 +1,65 @@
+pvr: chain queue signals after waits no job has taken up yet
+
+A submit can wait and signal with no job in between, as WSI presents do at
+the transfer stage. The wait sat in next_job_wait while the signal gathered
+only last_job_signal, so the compositor's acquire point fired before the
+drawing was done and older pictures showed among newer ones.
+
+Local patch, AI-written. Not for submission: src/imagination declines it.
+
+--- a/src/imagination/vulkan/pvr_arch_queue.c
++++ b/src/imagination/vulkan/pvr_arch_queue.c
+@@ -1383,12 +1383,42 @@
+           BITFIELD_MASK(PVR_JOB_TYPE_MAX);
+ }
+ 
++/* The syncs a signal from the job types in job_mask depends on: their last
++ * jobs, and the waits no job has taken up yet. A submit can wait and signal
++ * with no job in between, as WSI presents do at the transfer stage, and the
++ * signal has to chain after that wait.
++ */
++static uint32_t pvr_queue_signal_gather(const struct pvr_queue *queue,
++                                        uint32_t job_mask,
++                                        struct vk_sync **syncs)
++{
++   struct vk_sync *pending[PVR_QUEUE_GATHER_MAX];
++   uint32_t count =
++      pvr_queue_sync_gather(queue->last_job_signal, job_mask, syncs);
++   const uint32_t pending_count =
++      pvr_queue_sync_gather(queue->next_job_wait, job_mask, pending);
++
++   for (uint32_t i = 0; i < pending_count; i++) {
++      uint32_t j;
++
++      for (j = 0; j < count; j++) {
++         if (syncs[j] == pending[i])
++            break;
++      }
++
++      if (j == count)
++         syncs[count++] = pending[i];
++   }
++
++   return count;
++}
++
+ static VkResult pvr_process_queue_signals(struct pvr_queue *queue,
+                                           struct vk_sync_signal *signals,
+                                           uint32_t signal_count)
+ {
+-   struct vk_sync_wait signal_waits[PVR_QUEUE_GATHER_MAX];
+-   struct vk_sync *syncs[PVR_QUEUE_GATHER_MAX];
++   struct vk_sync_wait signal_waits[2 * PVR_QUEUE_GATHER_MAX];
++   struct vk_sync *syncs[2 * PVR_QUEUE_GATHER_MAX];
+    struct pvr_device *device = queue->device;
+    VkResult result;
+ 
+@@ -1414,7 +1444,7 @@
+          continue;
+ 
+       sync_count =
+-         pvr_queue_sync_gather(queue->last_job_signal, job_mask, syncs);
++         pvr_queue_signal_gather(queue, job_mask, syncs);
+ 
+       if (group_count == 1) {
+          for (uint32_t i = 0; i < sync_count; i++) {
